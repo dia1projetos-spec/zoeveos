@@ -251,3 +251,12 @@ El manifest y los íconos se generan solos desde el **logo cargado en Configurac
 - Después de publicar: en Google Search Console → Sitemaps, agregá `sitemap.xml`.
 - La página normal del producto declara como canónica a la landing cuando existe.
 - Requiere que Vercel despliegue la carpeta `api/` (funciones). `vercel.json` ya trae las reglas.
+
+## 27. Descuentos: precio especial por cantidad y manejo de errores
+- **Descuentos → tipo "💰 Precio especial por cantidad"**: cada unidad vale su precio normal, pero llevando N o más (de un producto, una categoría o todo el carrito) cada una sale al precio que definas. Se aplica **solo**, sin cupón. Nunca sube un precio. Para varias escalas (3 → $9.000, 6 → $8.000) creá una regla por escala; gana la que deja el precio más bajo.
+- En la ficha del producto se muestran las escalas; en el carrito aparece "sumá N u. más y cada una sale $X" y, al cumplirse, el ahorro. El pedido guarda los precios ya con la escala aplicada (`precioLista` conserva el original).
+- Los cupones en % se calculan sobre el subtotal ya con el precio por cantidad.
+- Si algo falla en el cálculo de descuentos, el carrito sigue funcionando (el error queda en la consola). En el admin, un error al guardar un descuento ahora muestra el código de Firestore (por ejemplo `permission-denied` = faltan las reglas de la colección `descuentos`, ver sección 1.2).
+
+## 28. Variaciones junto a la foto (celular)
+En pantallas de hasta 900 px las opciones de variación se muestran justo debajo de la foto principal (antes del título y el precio), para cambiar de foto sin bajar la pantalla. En computadora no cambia: foto a la izquierda, opciones a la derecha. Es solo CSS (final de `css/style.css`).

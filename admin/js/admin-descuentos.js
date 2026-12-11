@@ -31,8 +31,12 @@ export function fillAlcanceSelects() {
 
 function updateUmbralLabel() {
   const tipo = document.getElementById("descTipo").value;
-  document.getElementById("descUmbralLabel").textContent = tipo === "cantidad" ? "Cantidad mínima de unidades" : "Monto mínimo ($)";
-  document.getElementById("descUmbral").placeholder = tipo === "cantidad" ? "Ej: 3" : "Ej: 50000";
+  const porCantidad = tipo === "cantidad" || tipo === "precio_cantidad";
+  document.getElementById("descUmbralLabel").textContent = porCantidad ? "Cantidad mínima de unidades" : "Monto mínimo ($)";
+  document.getElementById("descUmbral").placeholder = porCantidad ? "Ej: 3" : "Ej: 50000";
+  const esTier = tipo === "precio_cantidad";
+  document.getElementById("descPorcentajeWrap").style.display = esTier ? "none" : "block";
+  document.getElementById("descPrecioWrap").style.display = esTier ? "block" : "none";
 }
 
 function updateAlcanceVisibility() {
@@ -51,7 +55,7 @@ async function loadDescuentos() {
     snap.forEach((d) => descuentos.push({ id: d.id, ...d.data() }));
   } catch (e) {
     console.error("Error al cargar descuentos:", e);
-    tbody.innerHTML = `<tr><td colspan="6" class="empty-row">No se pudieron cargar los descuentos. Revisá las reglas de Firestore (colección "descuentos").</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-row">No se pudieron cargar los descuentos${e && e.code ? " (" + e.code + ")" : ""}. Revisá las reglas de Firestore (colección "descuentos").</td></tr>`;
     return;
   }
 
@@ -65,13 +69,14 @@ async function loadDescuentos() {
 
   tbody.innerHTML = descuentos
     .map((d) => {
-      const condicion = d.tipo === "cantidad" ? `${d.umbral} u. o más` : `$${Number(d.umbral).toLocaleString("es-AR")} o más`;
+      const condicion = d.tipo === "cantidad" || d.tipo === "precio_cantidad" ? `${d.umbral} u. o más` : `$${Number(d.umbral).toLocaleString("es-AR")} o más`;
+      const beneficio = d.tipo === "precio_cantidad" ? `💰 $${Number(d.precioUnitario).toLocaleString("es-AR")} c/u` : `${d.porcentaje}% OFF`;
       const alcanceTxt = d.alcance === "categoria" ? catsById[d.alcanceId] || "—" : d.alcance === "producto" ? prodsById[d.alcanceId] || "—" : "Todos los productos";
       return `
       <tr>
         <td>${d.nombre}</td>
         <td>${condicion}</td>
-        <td>${d.porcentaje}% OFF</td>
+        <td>${beneficio}</td>
         <td>${alcanceTxt}</td>
         <td><span class="badge ${d.activo === false ? "badge-inactive" : "badge-active"}">${d.activo === false ? "Inactivo" : "Activo"}</span></td>
         <td class="row-actions">
@@ -96,6 +101,7 @@ async function editDescuento(id) {
   document.getElementById("descTipo").value = d.tipo || "monto";
   document.getElementById("descUmbral").value = d.umbral || 0;
   document.getElementById("descPorcentaje").value = d.porcentaje || 0;
+  document.getElementById("descPrecioUnitario").value = d.precioUnitario || "";
   document.getElementById("descAlcance").value = d.alcance || "todos";
   document.getElementById("descActivo").checked = d.activo !== false;
   updateUmbralLabel();
@@ -113,6 +119,7 @@ function resetForm() {
   document.getElementById("descTipo").value = "monto";
   document.getElementById("descUmbral").value = "";
   document.getElementById("descPorcentaje").value = "";
+  document.getElementById("descPrecioUnitario").value = "";
   document.getElementById("descAlcance").value = "todos";
   document.getElementById("descActivo").checked = true;
   updateUmbralLabel();
@@ -128,8 +135,18 @@ async function saveDescuento() {
   const alcance = document.getElementById("descAlcance").value;
   const alcanceId = alcance === "categoria" ? document.getElementById("descAlcanceCategoriaId").value : alcance === "producto" ? document.getElementById("descAlcanceProductoId").value : "";
 
-  if (!nombre || !umbral || umbral <= 0 || !porcentaje || porcentaje <= 0) {
-    alert("Completá el nombre, la condición y el porcentaje de descuento.");
+  const precioUnitario = Number(document.getElementById("descPrecioUnitario").value);
+  const esTier = tipo === "precio_cantidad";
+  if (!nombre || !umbral || umbral <= 0) {
+    alert("Completá el nombre y la condición.");
+    return;
+  }
+  if (esTier && (!precioUnitario || precioUnitario <= 0)) {
+    alert("Completá el nuevo precio por unidad.");
+    return;
+  }
+  if (!esTier && (!porcentaje || porcentaje <= 0 || porcentaje > 100)) {
+    alert("Completá el porcentaje de descuento (entre 1 y 100).");
     return;
   }
   if ((alcance === "categoria" || alcance === "producto") && !alcanceId) {
@@ -141,7 +158,8 @@ async function saveDescuento() {
     nombre,
     tipo,
     umbral,
-    porcentaje,
+    porcentaje: esTier ? 0 : porcentaje,
+    precioUnitario: esTier ? precioUnitario : null,
     alcance,
     alcanceId,
     activo: document.getElementById("descActivo").checked,
@@ -159,8 +177,12 @@ async function saveDescuento() {
     resetForm();
     await loadDescuentos();
   } catch (e) {
-    console.error(e);
-    showToast("Error al guardar el descuento");
+    console.error("Error al guardar el descuento:", e);
+    const code = e && e.code ? ` (${e.code})` : "";
+    showToast("Error al guardar el descuento" + code);
+    if (e && e.code === "permission-denied") {
+      alert('Firestore no deja guardar en la colección "descuentos". Entrá a Firebase → Firestore → Reglas y agregá:\n\nmatch /descuentos/{id} {\n  allow read: if true;\n  allow write: if request.auth != null;\n}\n\n(Todas las reglas completas están en el README, sección 1.2.)');
+    }
   } finally {
     btn.disabled = false;
   }

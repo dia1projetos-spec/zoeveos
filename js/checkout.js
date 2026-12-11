@@ -61,7 +61,7 @@ function renderPayOptions() {
 
 async function renderSummary() {
   cartSummary = await getCartSummary(items, getAppliedDiscountId(), metodoSel);
-  const { subtotal, appliedEval, discountAmount, recargo, totalFinal: total, envioGratis, envioGratisMonto, envioGratisFaltante } = cartSummary;
+  const { subtotal, appliedEval, discountAmount, recargo, totalFinal: total, envioGratis, envioGratisMonto, envioGratisFaltante, tierAhorro } = cartSummary;
 
   summaryEl.innerHTML = `
     ${cartSummary.items.map((it) => `<div class="row"><span>${it.cantidad} x ${it.nombre}</span><span>${formatPrice(it.precio * it.cantidad)}</span></div>`).join("")}
@@ -70,6 +70,7 @@ async function renderSummary() {
         ? `<div class="row" style="color:var(--pink-dark);"><span>🏷️ ${appliedEval.descuento.nombre}</span><span>-${formatPrice(discountAmount)}</span></div>`
         : ""
     }
+    ${tierAhorro > 0 ? `<div class="row" style="color:var(--pink-dark);"><span>💰 Precio por cantidad aplicado</span><span>ahorrás ${formatPrice(tierAhorro)}</span></div>` : ""}
     ${
       recargo > 0
         ? `<div class="row"><span>Recargo ${metodoSel ? "(" + metodoSel.nombre + ")" : ""}</span><span>+${formatPrice(recargo)}</span></div>`

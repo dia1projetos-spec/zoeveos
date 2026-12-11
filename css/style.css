@@ -817,3 +817,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .pay-error[hidden]{ display: none; }
 .install-help p{ margin: 0 0 8px; line-height: 1.5; }
 .install-help-copy{ width: 100%; margin: 0 0 10px; background: var(--cream-dark); color: var(--text-main); border: 1px solid var(--line); border-radius: 999px; padding: 11px; font: inherit; cursor: pointer; }
+
+.price-tiers{ margin: 6px 0 4px; display: flex; flex-direction: column; gap: 4px; }
+.price-tier{ font-size: 0.92rem; color: var(--taupe-dark, #8c6f4b); background: var(--cream-light); border: 1px dashed var(--pink); border-radius: 10px; padding: 7px 12px; display: inline-block; align-self: flex-start; }
+
+/* Celular: las opciones de variación van pegadas a la foto principal (sin tener que bajar la pantalla) */
+@media (max-width: 900px){
+  .product-detail{ gap: 0; }
+  .pd-info{ display: contents; }
+  .pd-gallery{ order: -2; margin-bottom: 18px; }
+  .pd-info .variant-selector{ order: -1; margin-bottom: 24px; }
+}

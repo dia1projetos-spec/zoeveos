@@ -194,9 +194,16 @@ async function renderCartDrawer() {
   if (totalEl) totalEl.textContent = formatPrice(getCartTotal());
 
   if (promoWrap) {
-    const summary = await getCartSummary(items, getAppliedDiscountId());
-    renderPromoPanel(promoWrap, summary);
-    if (totalEl) totalEl.textContent = formatPrice(summary.total);
+    try {
+      const summary = await getCartSummary(items, getAppliedDiscountId());
+      renderPromoPanel(promoWrap, summary);
+      if (totalEl) totalEl.textContent = formatPrice(summary.total);
+    } catch (e) {
+      // Un problema con los descuentos nunca debe romper el carrito
+      console.error("Error al calcular descuentos:", e);
+      promoWrap.innerHTML = "";
+      if (totalEl) totalEl.textContent = formatPrice(getCartTotal());
+    }
   }
 }
 
@@ -204,6 +211,16 @@ function renderPromoPanel(promoWrap, summary) {
   const { evaluaciones, appliedEval, discountAmount, envioGratisMonto, envioGratis, envioGratisFaltante } = summary;
 
   let html = "";
+
+  // Precio especial por cantidad (se aplica solo)
+  (summary.tierEvaluaciones || []).forEach((t) => {
+    const precio = formatPrice(t.precioUnitario);
+    if (t.elegible) {
+      html += `<div class="promo-banner promo-unlocked">💰 ¡Precio por cantidad aplicado! <strong>${t.regla.nombre}</strong>: ${precio} c/u · ahorrás <strong>${formatPrice(t.ahorro)}</strong></div>`;
+    } else if (t.scopedCount > 0) {
+      html += `<div class="promo-banner">💰 Sumá <strong>${t.faltante} u. más</strong> y cada una sale <strong>${precio}</strong> (${t.regla.nombre}).</div>`;
+    }
+  });
 
   // Envío gratis
   if (envioGratisMonto > 0) {
@@ -253,7 +270,13 @@ function renderPromoPanel(promoWrap, summary) {
   promoWrap.innerHTML = html;
 
   promoWrap.querySelectorAll("[data-apply]").forEach((btn) => {
-    btn.addEventListener("click", () => setAppliedDiscountId(btn.dataset.apply));
+    btn.addEventListener("click", () => {
+      try {
+        setAppliedDiscountId(btn.dataset.apply);
+      } catch (e) {
+        console.error("No se pudo aplicar el descuento:", e);
+      }
+    });
   });
   document.getElementById("promoRemoveBtn")?.addEventListener("click", clearAppliedDiscount);
 }

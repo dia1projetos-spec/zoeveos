@@ -9,6 +9,10 @@ import { unitPrice, recargoFor } from "./payments.js";
 let cachedDescuentos = null;
 let cachedEnvioGratisMonto = null;
 
+// Tipos: "monto" y "cantidad" = cupón en % que el cliente aplica; "precio_cantidad" = precio especial
+// por unidad a partir de cierta cantidad (se aplica solo, sin cupón).
+export const esPrecioCantidad = (d) => d && d.tipo === "precio_cantidad";
+
 export async function loadDescuentos() {
   if (cachedDescuentos) return cachedDescuentos;
   try {
@@ -50,6 +54,36 @@ function scopedItems(items, descuento) {
  * Evalúa un descuento contra el carrito actual: si ya se cumple la condición,
  * cuánto falta si todavía no, y cuánto dinero descontaría si se aplica.
  */
+/**
+ * Precio especial por cantidad: "cada unidad vale X, pero llevando N o más cada una sale Y".
+ * Devuelve los items con el precio ya rebajado donde corresponda (nunca sube un precio),
+ * y la evaluación de cada regla para mostrarle al cliente cuánto le falta.
+ */
+export function applyTierPrices(items, reglas) {
+  const result = items.map((it) => ({ ...it, precioLista: it.precio }));
+  const evaluaciones = reglas.map((regla) => {
+    const scoped = result.filter((it) => scopedItems([it], regla).length > 0);
+    const cantidad = scoped.reduce((s, it) => s + it.cantidad, 0);
+    const umbral = Number(regla.umbral) || 0;
+    const precioUnitario = Number(regla.precioUnitario) || 0;
+    const elegible = scoped.length > 0 && umbral > 0 && precioUnitario > 0 && cantidad >= umbral;
+    return { regla, cantidad, umbral, precioUnitario, elegible, faltante: Math.max(0, umbral - cantidad), scopedCount: scoped.length, ahorro: 0 };
+  });
+  // Con varias reglas aplicables al mismo producto gana la que deja el precio más bajo.
+  evaluaciones.filter((e) => e.elegible).forEach((e) => {
+    result.forEach((it) => {
+      if (scopedItems([it], e.regla).length > 0 && e.precioUnitario < it.precio) it.precio = e.precioUnitario;
+    });
+  });
+  evaluaciones.forEach((e) => {
+    if (e.elegible) {
+      e.ahorro = result.reduce((s, it) => s + (scopedItems([it], e.regla).length > 0 && it.precio === e.precioUnitario ? (it.precioLista - it.precio) * it.cantidad : 0), 0);
+    }
+  });
+  const ahorroTotal = result.reduce((s, it) => s + (it.precioLista - it.precio) * it.cantidad, 0);
+  return { items: result, evaluaciones, ahorroTotal };
+}
+
 export function evaluateDescuento(descuento, items) {
   const scoped = scopedItems(items, descuento);
   const subtotal = scoped.reduce((s, it) => s + it.precio * it.cantidad, 0);
@@ -69,7 +103,12 @@ export function evaluateDescuento(descuento, items) {
 export async function getCartSummary(items, appliedDiscountId, metodo = null) {
   // Con medio "transferencia", cada item usa su precio por transferencia (si tiene).
   items = items.map((it) => ({ ...it, precio: unitPrice(it, metodo) }));
-  const descuentos = await loadDescuentos();
+  const todos = await loadDescuentos();
+  const descuentos = todos.filter((x) => !esPrecioCantidad(x)); // cupones en %
+  const reglasPrecio = todos.filter(esPrecioCantidad);
+  // Precio especial por cantidad: se aplica solo, antes de calcular cupones y envío gratis.
+  const tiers = applyTierPrices(items, reglasPrecio);
+  items = tiers.items;
   const envioGratisMonto = await loadEnvioGratisMonto();
   const subtotal = items.reduce((s, it) => s + it.precio * it.cantidad, 0);
 
@@ -97,10 +136,17 @@ export async function getCartSummary(items, appliedDiscountId, metodo = null) {
     recargo,
     totalFinal,
     items,
+    tierEvaluaciones: tiers.evaluaciones,
+    tierAhorro: tiers.ahorroTotal,
     envioGratisMonto,
     envioGratis,
     envioGratisFaltante,
   };
+}
+
+export function describeTier(regla) {
+  const alcanceTxt = regla.alcance === "categoria" ? " de esa categoría" : regla.alcance === "producto" ? "" : " (en total)";
+  return `Llevando ${regla.umbral} u. o más${alcanceTxt}: $${Number(regla.precioUnitario).toLocaleString("es-AR")} c/u`;
 }
 
 export function describeCondicion(descuento) {

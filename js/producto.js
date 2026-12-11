@@ -4,6 +4,7 @@ import { initHeader } from "./header.js";
 import { addToCart } from "./cart.js";
 import { optimizedUrl } from "./cloudinary.js";
 import { getParam, formatPrice, priceInfo } from "./utils.js";
+import { loadDescuentos, esPrecioCantidad } from "./discounts.js";
 
 await initHeader();
 
@@ -88,6 +89,25 @@ function priceHtml(info) {
   }`;
 }
 
+// Escalas "llevando N o más, cada uno sale $X" que aplican a este producto
+async function renderTiers(p) {
+  const box = document.getElementById("pdTiers");
+  if (!box) return;
+  try {
+    const reglas = (await loadDescuentos()).filter(esPrecioCantidad).filter((r) => {
+      if (r.alcance === "producto") return r.alcanceId === p.id;
+      if (r.alcance === "categoria") return r.alcanceId === (p.categoriaId || "");
+      return true;
+    });
+    reglas.sort((a, b) => Number(a.umbral) - Number(b.umbral));
+    box.innerHTML = reglas
+      .map((r) => `<div class="price-tier">💰 Llevando <strong>${r.umbral}</strong> o más${r.alcance === "producto" ? "" : r.alcance === "categoria" ? " de esta categoría" : " productos"}: <strong>${formatPrice(r.precioUnitario)}</strong> c/u</div>`)
+      .join("");
+  } catch (e) {
+    box.innerHTML = "";
+  }
+}
+
 function setCanonical(p) {
   if (!p.landingActiva || !p.landingSlug) return;
   let link = document.querySelector('link[rel="canonical"]');
@@ -97,6 +117,7 @@ function setCanonical(p) {
 
 function render() {
   setCanonical(currentProduct);
+  setTimeout(() => renderTiers(currentProduct), 0);
   const p = currentProduct;
   const hasVariants = p.variantes && p.variantes.length > 0;
   const sold = !!p.vendido;
@@ -108,6 +129,7 @@ function render() {
     ${p.porEncargo ? `<span class="badge-encargo">Por encargo</span>` : ""}
     ${sold ? `<span class="badge-sold">Vendido</span>` : ""}
     <div class="price" id="pdPrice"></div>
+    <div class="price-tiers" id="pdTiers"></div>
     <p class="desc">${p.descripcion || ""}</p>
 
     ${hasVariants && !sold ? renderVariantSelector(p) : ""}

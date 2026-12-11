@@ -293,7 +293,7 @@
     <!-- DESCUENTOS -->
     <section class="tab-panel" id="panel-descuentos">
       <h1>Descuentos automáticos</h1>
-      <p class="admin-sub">El sistema detecta solo cuándo el carrito cumple la condición y le muestra al cliente un cupón para aplicar, como en Shopee.</p>
+      <p class="admin-sub">Dos tipos: <strong>cupón en %</strong> (el cliente lo aplica con un clic cuando el carrito cumple la condición, como en Shopee) y <strong>precio especial por cantidad</strong> (cada unidad sale a otro precio llevando cierta cantidad; se aplica solo).</p>
 
       <div class="admin-card">
         <h3 style="margin-bottom:16px;" id="descFormTitle">Nuevo descuento</h3>
@@ -306,6 +306,7 @@
             <select id="descTipo">
               <option value="monto">Monto mínimo de compra ($)</option>
               <option value="cantidad">Cantidad mínima de productos</option>
+              <option value="precio_cantidad">💰 Precio especial por cantidad (cada unidad sale a otro precio)</option>
             </select>
           </div>
           <div class="form-row">
@@ -314,9 +315,14 @@
           </div>
         </div>
 
-        <div class="form-row" style="max-width:260px;">
+        <div class="form-row" style="max-width:260px;" id="descPorcentajeWrap">
           <label>Porcentaje de descuento (%)</label>
           <input type="number" id="descPorcentaje" min="1" max="100" placeholder="Ej: 10">
+        </div>
+        <div class="form-row" style="max-width:320px;display:none;" id="descPrecioWrap">
+          <label>Nuevo precio por unidad ($) al llegar a la cantidad</label>
+          <input type="number" id="descPrecioUnitario" min="1" placeholder="Ej: 9000">
+          <small style="color:var(--text-soft);">Ej: el producto cuesta $10.000; llevando 3 o más, cada uno sale $9.000. Para varias escalas (3 → $9.000, 6 → $8.000) creá una regla por cada escala. Nunca sube un precio: solo se aplica si es menor al precio normal.</small>
         </div>
 
         <div class="form-row">
@@ -345,7 +351,7 @@
 
       <div class="admin-card">
         <table class="admin-table">
-          <thead><tr><th>Nombre</th><th>Condición</th><th>Descuento</th><th>Se aplica a</th><th>Estado</th><th></th></tr></thead>
+          <thead><tr><th>Nombre</th><th>Condición</th><th>Beneficio</th><th>Se aplica a</th><th>Estado</th><th></th></tr></thead>
           <tbody id="descTableBody"></tbody>
         </table>
       </div>
