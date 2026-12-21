@@ -1,33 +1,54 @@
-// api/sitemap.js — sitemap.xml dinámico (landings, categorías, subcategorías y artículos del blog).
+// api/sitemap.js — sitemap.xml dinámico: se arma en cada consulta con lo que hay en Firestore,
+// así un producto, categoría o artículo nuevo entra solo (la caché dura unos minutos).
+// Incluye: inicio, blog, categorías, subcategorías, TODOS los productos activos
+// (producto.html?id=ID), landings de producto (/p/slug) y TODOS los artículos del blog.
+// Excluye admin y checkout.
 const { SITE_URL, queryCollection, esc } = require("./_lib");
 
 const day = (iso) => (iso ? String(iso).slice(0, 10) : undefined);
+const maxDay = (list) => list.filter(Boolean).sort().pop();
 
 module.exports = async (req, res) => {
-  const urls = [{ loc: SITE_URL + "/", priority: "1.0", changefreq: "weekly" }, { loc: SITE_URL + "/blog.html", priority: "0.6", changefreq: "weekly" }];
   const safe = (promise) => promise.catch(() => []);
-  const [landings, cats, subs, blog] = await Promise.all([
-    safe(queryCollection("productos", [{ field: "landingActiva", value: true }], 1000)),
-    safe(queryCollection("categorias", [], 500)),
-    safe(queryCollection("subcategorias", [], 1000)),
-    safe(queryCollection("blog", [], 500)),
+  const [productos, cats, subs, blog] = await Promise.all([
+    safe(queryCollection("productos", [], 5000)),
+    safe(queryCollection("categorias", [], 1000)),
+    safe(queryCollection("subcategorias", [], 2000)),
+    safe(queryCollection("blog", [], 2000)),
   ]);
-  cats.forEach((c) => urls.push({ loc: `${SITE_URL}/categoria.html?id=${c.id}`, lastmod: day(c._updateTime), priority: "0.7", changefreq: "weekly" }));
-  subs.forEach((s) => urls.push({ loc: `${SITE_URL}/subcategoria.html?id=${s.id}`, lastmod: day(s._updateTime), priority: "0.7", changefreq: "weekly" }));
-  landings
-    .filter((p) => p.activo !== false && p.landingSlug)
-    .forEach((p) => urls.push({ loc: `${SITE_URL}/p/${p.landingSlug}`, lastmod: day(p._updateTime), priority: "0.9", changefreq: "weekly" }));
-  blog
-    .filter((b) => b.slug && b.activo !== false && b.publicado !== false)
-    .forEach((b) => urls.push({ loc: `${SITE_URL}/blog-post.html?slug=${encodeURIComponent(b.slug)}`, lastmod: day(b._updateTime), priority: "0.7", changefreq: "monthly" }));
+
+  const activos = productos.filter((p) => p.activo !== false);
+  const posts = blog.filter((b) => b.slug && b.activo !== false && b.publicado !== false);
+
+  const urls = [];
+  const add = (loc, lastmod, changefreq, priority) => urls.push({ loc, lastmod, changefreq, priority });
+
+  // Páginas fijas
+  const allDays = [...activos, ...posts, ...cats, ...subs].map((x) => day(x._updateTime));
+  add(`${SITE_URL}/`, maxDay(allDays), "daily", "1.0");
+  add(`${SITE_URL}/blog.html`, maxDay(posts.map((b) => day(b._updateTime))), "weekly", "0.8");
+
+  // Categorías y subcategorías
+  cats.forEach((c) => add(`${SITE_URL}/categoria.html?id=${encodeURIComponent(c.id)}`, day(c._updateTime), "weekly", "0.7"));
+  subs.forEach((s) => add(`${SITE_URL}/subcategoria.html?id=${encodeURIComponent(s.id)}`, day(s._updateTime), "weekly", "0.7"));
+
+  // Productos (todos los activos) + su landing si tienen
+  activos.forEach((p) => {
+    add(`${SITE_URL}/producto.html?id=${encodeURIComponent(p.id)}`, day(p._updateTime), "weekly", "0.8");
+    if (p.landingActiva && p.landingSlug) add(`${SITE_URL}/p/${encodeURIComponent(p.landingSlug)}`, day(p._updateTime), "weekly", "0.9");
+  });
+
+  // Artículos del blog
+  posts.forEach((b) => add(`${SITE_URL}/blog-post.html?slug=${encodeURIComponent(b.slug)}`, day(b._updateTime), "monthly", "0.7"));
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls
-  .map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ""}<changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`)
+  .map((u) => `  <url>\n    <loc>${esc(u.loc)}</loc>${u.lastmod ? `\n    <lastmod>${u.lastmod}</lastmod>` : ""}\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`)
   .join("\n")}
-</urlset>`;
+</urlset>
+`;
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
-  res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=86400");
+  res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=86400");
   res.status(200).send(xml);
 };
