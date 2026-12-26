@@ -19,6 +19,10 @@ const items = getCart();
 let cartSummary = null; // se completa en renderSummary()
 let metodos = [];
 let metodoSel = null; // medio de pago elegido (objeto) o null si no hay medios configurados
+let envioOpciones = []; // opciones reales de Correo Argentino (Zipnova)
+let envioSel = null; // opción de envío elegida
+let envioEstado = "idle"; // idle | loading | ok | error
+let envioTimer = null;
 
 if (items.length === 0) {
   formSection.innerHTML = `<div class="empty-state">Tu carrito está vacío. <a href="/index.html" style="color:var(--pink-dark);text-decoration:underline;">Volver a la tienda</a></div>`;
@@ -28,7 +32,71 @@ if (items.length === 0) {
   renderPayOptions();
   renderSummary();
   fillRegions();
+  ["cp", "ciudad", "region"].forEach((id) => {
+    const el = document.getElementById(id);
+    el.addEventListener("change", scheduleQuote);
+    el.addEventListener("blur", scheduleQuote);
+  });
   form.addEventListener("submit", onSubmit);
+}
+
+function envioCosto() {
+  if (cartSummary && cartSummary.envioGratis) return 0;
+  return envioSel ? Number(envioSel.price) || 0 : 0;
+}
+
+function scheduleQuote() {
+  clearTimeout(envioTimer);
+  envioTimer = setTimeout(quoteShipping, 400);
+}
+
+async function quoteShipping() {
+  const cp = form.cp.value.trim().toUpperCase();
+  const ciudad = form.ciudad.value.trim();
+  const provincia = form.region.value;
+  const box = document.getElementById("shippingOptions");
+  if (!cp || !ciudad || !provincia) return;
+  envioEstado = "loading";
+  envioSel = null;
+  box.innerHTML = `<p style="font-size:0.88rem;color:var(--text-soft);">Calculando envío con Correo Argentino…</p>`;
+  renderSummary();
+  try {
+    const res = await fetch("/api/zipnova-quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cp, ciudad, provincia,
+        items: items.map((it) => ({ productoId: it.productoId || it.id, nombre: it.nombre, precio: it.precio, cantidad: it.cantidad })),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    envioOpciones = Array.isArray(data.options) ? data.options : [];
+    if (!res.ok || !envioOpciones.length) throw new Error("sin opciones");
+    envioEstado = "ok";
+    envioSel = envioOpciones[0];
+    renderShippingOptions();
+  } catch (e) {
+    envioEstado = "error";
+    envioOpciones = [];
+    envioSel = null;
+    box.innerHTML = `<p style="font-size:0.88rem;color:var(--text-soft);">El costo de envío se confirma por WhatsApp.</p>`;
+  }
+  renderSummary();
+}
+
+function renderShippingOptions() {
+  const box = document.getElementById("shippingOptions");
+  box.innerHTML = envioOpciones.map((o, i) => `
+    <label class="pay-option ${envioSel === o ? "active" : ""}">
+      <input type="radio" name="envioOpcion" value="${i}" ${envioSel === o ? "checked" : ""}>
+      <span class="pay-name">${o.label} — ${formatPrice(o.price)}</span>
+      <span class="pay-desc">${[o.pickupPoint, o.plazo].filter(Boolean).join(" · ")}</span>
+    </label>`).join("");
+  box.querySelectorAll("input").forEach((inp) => inp.addEventListener("change", () => {
+    envioSel = envioOpciones[Number(inp.value)];
+    renderShippingOptions();
+    renderSummary();
+  }));
 }
 
 function renderPayOptions() {
@@ -76,7 +144,8 @@ async function renderSummary() {
         ? `<div class="row"><span>Recargo ${metodoSel ? "(" + metodoSel.nombre + ")" : ""}</span><span>+${formatPrice(recargo)}</span></div>`
         : ""
     }
-    <div class="row total-row"><strong>Total</strong><strong>${formatPrice(total)}</strong></div>
+    ${envioSel && !envioGratis ? `<div class="row"><span>Envío (${envioSel.label})</span><span>${formatPrice(envioSel.price)}</span></div>` : ""}
+    <div class="row total-row"><strong>Total</strong><strong>${formatPrice(total + envioCosto())}</strong></div>
     ${
       envioGratisMonto > 0
         ? envioGratis
@@ -84,7 +153,7 @@ async function renderSummary() {
           : `<p style="font-size:0.82rem;color:var(--text-soft);margin-top:10px;">🚚 Te faltan ${formatPrice(envioGratisFaltante)} para envío gratis.</p>`
         : ""
     }
-    <p style="font-size:0.82rem;color:var(--text-soft);margin-top:6px;">* El costo de envío se coordina por WhatsApp según tu ubicación${envioGratisMonto > 0 ? " (salvo que hayas alcanzado el envío gratis)" : ""}.</p>
+    <p style="font-size:0.82rem;color:var(--text-soft);margin-top:6px;">${envioSel ? "* Envío calculado con Correo Argentino según tu código postal." : "* El costo de envío se confirma por WhatsApp según tu ubicación."}</p>
   `;
 }
 
@@ -130,7 +199,9 @@ async function onSubmit(e) {
         ? { nombre: summary.appliedEval.descuento.nombre, monto: summary.discountAmount }
         : null,
       envioGratis: summary.envioGratis,
-      total: summary.totalFinal,
+      envio: envioSel && !summary.envioGratis ? { ...envioSel } : null,
+      costoEnvio: summary.envioGratis ? 0 : envioCosto(),
+      total: summary.totalFinal + (summary.envioGratis ? 0 : envioCosto()),
       estado: "pendiente",
       fecha: serverTimestamp(),
     });
@@ -178,9 +249,12 @@ function buildWhatsappMessage(pedidoId, cliente, items, summary) {
     lines.push(`Medio de pago: ${metodoSel.nombre}`);
     if (summary.recargo > 0) lines.push(`Recargo: +${formatPrice(summary.recargo)}`);
   }
-  lines.push(`Total: ${formatPrice(summary.totalFinal)}`);
   if (summary.envioGratis) lines.push(`Envío: gratis 🚚`);
-  lines.push(``, `Datos del cliente:`, `Nombre: ${cliente.nombre}`, `DNI: ${cliente.dni}`, `Email: ${cliente.email}`, `WhatsApp: ${cliente.whatsapp}`, `Dirección: ${cliente.calle}, ${cliente.ciudad}, CP ${cliente.codigoPostal}, ${cliente.region}`, ``, `Quedo a la espera para coordinar el pago${summary.envioGratis ? "" : " y el costo de envío"}. ¡Gracias!`);
+  else if (envioSel) {
+    lines.push(`Envío: ${envioSel.label}${envioSel.pickupPoint ? ` (${envioSel.pickupPoint})` : ""}${envioSel.plazo ? ` — ${envioSel.plazo}` : ""}: ${formatPrice(envioSel.price)}`);
+  } else lines.push(`Envío: a confirmar por WhatsApp`);
+  lines.push(`Total: ${formatPrice(summary.totalFinal + (summary.envioGratis ? 0 : envioCosto()))}`);
+  lines.push(``, `Datos del cliente:`, `Nombre: ${cliente.nombre}`, `DNI: ${cliente.dni}`, `Email: ${cliente.email}`, `WhatsApp: ${cliente.whatsapp}`, `Dirección: ${cliente.calle}, ${cliente.ciudad}, CP ${cliente.codigoPostal}, ${cliente.region}`, ``, `Quedo a la espera para coordinar el pago${summary.envioGratis || envioSel ? "" : " y el costo de envío"}. ¡Gracias!`);
 
   return lines.join("\n");
 }

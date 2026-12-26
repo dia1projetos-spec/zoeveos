@@ -307,6 +307,10 @@ async function editProducto(id) {
   document.getElementById("prodVendido").checked = !!p.vendido;
   document.getElementById("prodStock").value = p.stock || 0;
   document.getElementById("prodCodigo").value = p.codigo || "";
+  document.getElementById("prodPesoKg").value = p.pesoKg || "";
+  document.getElementById("prodLargoCm").value = p.largoCm || "";
+  document.getElementById("prodAnchoCm").value = p.anchoCm || "";
+  document.getElementById("prodAltoCm").value = p.altoCm || "";
   document.getElementById("prodDescripcion").value = p.descripcion || "";
   document.getElementById("prodActivo").checked = p.activo !== false;
   document.getElementById("prodPorEncargo").checked = !!p.porEncargo;
@@ -327,6 +331,10 @@ function resetForm() {
   document.getElementById("prodVendido").checked = false;
   document.getElementById("prodStock").value = 0;
   document.getElementById("prodCodigo").value = "";
+  document.getElementById("prodPesoKg").value = "";
+  document.getElementById("prodLargoCm").value = "";
+  document.getElementById("prodAnchoCm").value = "";
+  document.getElementById("prodAltoCm").value = "";
   document.getElementById("prodDescripcion").value = "";
   document.getElementById("prodActivo").checked = true;
   document.getElementById("prodPorEncargo").checked = false;
@@ -364,6 +372,10 @@ async function saveProducto() {
     vendido: document.getElementById("prodVendido").checked,
     stock: Number(document.getElementById("prodStock").value) || 0,
     codigo: document.getElementById("prodCodigo").value.trim(),
+    pesoKg: Number(document.getElementById("prodPesoKg").value) > 0 ? Number(document.getElementById("prodPesoKg").value) : null,
+    largoCm: Number(document.getElementById("prodLargoCm").value) > 0 ? Number(document.getElementById("prodLargoCm").value) : null,
+    anchoCm: Number(document.getElementById("prodAnchoCm").value) > 0 ? Number(document.getElementById("prodAnchoCm").value) : null,
+    altoCm: Number(document.getElementById("prodAltoCm").value) > 0 ? Number(document.getElementById("prodAltoCm").value) : null,
     descripcion: document.getElementById("prodDescripcion").value.trim(),
     activo: document.getElementById("prodActivo").checked,
     porEncargo: document.getElementById("prodPorEncargo").checked,
