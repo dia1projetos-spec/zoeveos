@@ -60,6 +60,31 @@ function renderPost(post) {
     coverEl.innerHTML = `<img src="${optimizedUrl(post.imagenPortada, 1200)}" alt="${post.titulo}">`;
   }
   contentEl.innerHTML = post.contenido || "";
+  renderAlmohadonCta(post);
+}
+
+// En los artículos de lactancia, link interno al almohadón XL (SEO + ventas).
+function renderAlmohadonCta(post) {
+  const slugs = [
+    "almohadon-de-lactancia-vale-la-pena-rellenos-tamanos-y-errores-al-elegir",
+    "almohadon-de-lactancia-despues-de-una-cesarea-como-amamantar-sin-apoyar-al-bebe-sobre-la-herida",
+    "almohadon-de-lactancia-para-gemelos-como-amamantar-a-dos-bebes-a-la-vez",
+    "posiciones-para-amamantar-con-almohadon-de-lactancia-cual-usar-segun-el-momento",
+    "cuando-comprar-el-almohadon-de-lactancia-y-cuanto-tiempo-se-usa",
+    "amamantar-sin-dolor-de-espalda-postura-correcta-y-que-llevar-a-la-clinica",
+  ];
+  if (!slugs.includes(post.slug) || document.getElementById("almohadonCta")) return;
+  const box = document.createElement("section");
+  box.id = "almohadonCta";
+  box.style.cssText = "background:#faf3e8;border:1px solid #e8dcc8;border-radius:16px;padding:22px;margin:28px 0;text-align:center";
+  box.innerHTML = `
+    <h2 style="margin:0 0 8px;font-size:1.35rem">Almohadón XL de lactancia Zoë Véos</h2>
+    <p style="margin:0 0 16px">Apoyá a tu bebé a la altura del pecho y cuidá tu espalda en cada toma. En beige o verde con estampa de hojas, con envíos a todo el país.</p>
+    <p style="margin:0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <a class="btn-pill btn-taupe" href="/almohadon-xl-para-amamantar-beige">Ver el XL beige</a>
+      <a class="btn-pill btn-taupe" href="/almohadon-xl-para-amamantar-verde">Ver el XL verde</a>
+    </p>`;
+  contentEl.after(box);
 }
 
 async function renderFeaturedProduct(productId) {

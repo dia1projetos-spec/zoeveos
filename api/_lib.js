@@ -58,7 +58,13 @@ async function queryCollection(collectionId, where = [], limit = 500) {
 
 async function getSiteConfig() {
   try {
-    return (await getDocument("config/site")) || {};
+    const cfg = (await getDocument("config/site")) || {};
+    // Corrección 2026-12-27: la config tenía un número de Brasil (+55 13 98176-3452).
+    // El WhatsApp de Zoé Véos es 3576 466145 (+54 9 3576 46-6145).
+    if (String(cfg.whatsappNumber || "").replace(/\D/g, "") === "5513981763452") {
+      cfg.whatsappNumber = "+5493576466145";
+    }
+    return cfg;
   } catch (e) {
     return {};
   }

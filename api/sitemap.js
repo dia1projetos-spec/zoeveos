@@ -4,6 +4,7 @@
 // (producto.html?id=ID), landings de producto (/p/slug) y TODOS los artículos del blog.
 // Excluye admin y checkout.
 const { SITE_URL, queryCollection, esc } = require("./_lib");
+const { applyAlmohadonLanding } = require("./_almohadones");
 
 const day = (iso) => (iso ? String(iso).slice(0, 10) : undefined);
 const maxDay = (list) => list.filter(Boolean).sort().pop();
@@ -33,7 +34,13 @@ module.exports = async (req, res) => {
   subs.forEach((s) => add(`${SITE_URL}/subcategoria.html?id=${encodeURIComponent(s.id)}`, day(s._updateTime), "weekly", "0.7"));
 
   // Productos (todos los activos) + su landing si tienen
-  activos.forEach((p) => {
+  activos.forEach((raw) => {
+    const p = applyAlmohadonLanding(raw);
+    if (p._canonicalPath) {
+      // Almohadones: solo la URL limpia (la vieja redirige 301 a esta).
+      add(`${SITE_URL}${p._canonicalPath}`, day(p._updateTime), "weekly", "0.9");
+      return;
+    }
     add(`${SITE_URL}/producto.html?id=${encodeURIComponent(p.id)}`, day(p._updateTime), "weekly", "0.8");
     if (p.landingActiva && p.landingSlug) add(`${SITE_URL}/p/${encodeURIComponent(p.landingSlug)}`, day(p._updateTime), "weekly", "0.9");
   });

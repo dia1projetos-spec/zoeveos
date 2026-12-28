@@ -57,3 +57,10 @@ export function priceInfo(p, v = null) {
   else transf = numPos(p.precioTransferencia);
   return { precio: base, precioTransferencia: transf };
 }
+
+// WhatsApp de la tienda: corrige el número de Brasil que quedó en la config
+// (+55 13 98176-3452) por el de Zoé Véos, 3576 466145 (+54 9 3576 46-6145).
+export function normalizeWhatsapp(num) {
+  const digits = String(num || "").replace(/\D/g, "");
+  return digits === "5513981763452" ? "5493576466145" : digits;
+}

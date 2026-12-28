@@ -2,6 +2,7 @@
 import { db, collection, getDocs, doc, getDoc, query, orderBy } from "./firebase-config.js";
 import { initHeader } from "./header.js";
 import { optimizedUrl } from "./cloudinary.js";
+import { normalizeWhatsapp } from "./utils.js";
 
 await initHeader();
 
@@ -10,7 +11,7 @@ const wrap = document.getElementById("categoryBanners");
 async function setHelpWhatsappLink() {
   try {
     const snap = await getDoc(doc(db, "config", "site"));
-    const num = snap.exists() ? (snap.data().whatsappNumber || "").replace(/\D/g, "") : "";
+    const num = snap.exists() ? normalizeWhatsapp(snap.data().whatsappNumber) : "";
     const link = document.getElementById("helpWhatsappLink");
     if (link && num) link.href = `https://wa.me/${num}`;
   } catch (e) {

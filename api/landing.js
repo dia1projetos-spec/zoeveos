@@ -1,6 +1,7 @@
 // api/landing.js — Landing page de producto renderizada en el servidor (HTML completo para Google e IAs).
 // Se sirve en /p/:slug (ver rewrites en vercel.json).
 const { SITE_URL, SITE_NAME, getDocument, queryCollection, getSiteConfig, esc, cld, cldCover, money, truncate } = require("./_lib");
+const { BY_SLUG, applyAlmohadonLanding } = require("./_almohadones");
 
 function paragraphs(text) {
   return String(text || "")
@@ -45,8 +46,13 @@ module.exports = async (req, res) => {
 
   let product;
   try {
-    const found = await queryCollection("productos", [{ field: "landingSlug", value: slug }], 1);
-    product = found[0];
+    if (BY_SLUG[slug]) {
+      // Almohadones: la landing se suma por código (ver api/_almohadones.js).
+      product = applyAlmohadonLanding(await getDocument("productos/" + BY_SLUG[slug].id));
+    } else {
+      const found = await queryCollection("productos", [{ field: "landingSlug", value: slug }], 1);
+      product = applyAlmohadonLanding(found[0]);
+    }
   } catch (e) {
     res.status(502).setHeader("Cache-Control", "no-store");
     return res.send("Servicio temporalmente no disponible");
@@ -62,7 +68,7 @@ module.exports = async (req, res) => {
     p.subcategoriaId ? queryCollection("productos", [{ field: "subcategoriaId", value: p.subcategoriaId }], 30).catch(() => []) : [],
   ]);
 
-  const url = `${SITE_URL}/p/${p.landingSlug}`;
+  const url = SITE_URL + (p._canonicalPath || `/p/${p.landingSlug}`);
   const images = (p.images || []).filter(Boolean);
   const title = L.seoTitle || `${p.nombre} | ${SITE_NAME}`;
   const description = truncate(L.seoDescription || p.descripcion || `${p.nombre} en ${SITE_NAME}. Envíos a todo el país.`, 160);
@@ -74,10 +80,10 @@ module.exports = async (req, res) => {
   const high = Math.max(...prices);
   const faqs = (L.faqs || []).filter((f) => f && f.q && f.a);
   const beneficios = (L.beneficios || []).filter(Boolean);
-  const related = relatedAll.filter((r) => r.id !== p.id && r.landingActiva && r.landingSlug && r.activo !== false).slice(0, 6);
+  const related = relatedAll.map(applyAlmohadonLanding).filter((r) => r.id !== p.id && r.landingActiva && r.landingSlug && r.activo !== false).slice(0, 6);
   const wa = String(cfg.whatsappNumber || "").replace(/\D/g, "");
   const waLink = wa ? `https://wa.me/${wa}?text=${encodeURIComponent(`¡Hola! Me interesa: ${p.nombre}${p.codigo ? " (Cód: " + p.codigo + ")" : ""} ${url}`)}` : "";
-  const buyLink = `/producto.html?id=${p.id}`;
+  const buyLink = `/producto.html?id=${p.id}${p._canonicalPath ? "&comprar=1" : ""}`;
 
   // ---------- Datos estructurados (Google + IAs) ----------
   const crumbs = [{ name: "Inicio", url: SITE_URL + "/" }];
@@ -216,12 +222,12 @@ ${jsonLd({ "@context": "https://schema.org", "@graph": graph })}
 
   ${faqs.length ? `<section class="lp-section"><h2>Preguntas frecuentes</h2>${faqs.map((f) => `<div class="lp-faq"><h3>${esc(f.q)}</h3><p>${esc(f.a)}</p></div>`).join("")}</section>` : ""}
 
-  ${related.length ? `<section class="lp-section"><h2>También te puede interesar</h2><ul class="lp-related">${related.map((r) => `<li><a href="/p/${esc(r.landingSlug)}">${(r.images || [])[0] ? `<img src="${esc(cld(r.images[0], 400))}" alt="${esc(r.nombre)}" width="400" height="400" loading="lazy">` : ""}<span>${esc(r.nombre)}</span><strong>${money(r.precio)}</strong></a></li>`).join("")}</ul></section>` : ""}
+  ${related.length ? `<section class="lp-section"><h2>También te puede interesar</h2><ul class="lp-related">${related.map((r) => `<li><a href="${esc(r._canonicalPath || "/p/" + r.landingSlug)}">${(r.images || [])[0] ? `<img src="${esc(cld(r.images[0], 400))}" alt="${esc(r.nombre)}" width="400" height="400" loading="lazy">` : ""}<span>${esc(r.nombre)}</span><strong>${money(r.precio)}</strong></a></li>`).join("")}</ul></section>` : ""}
 </main>
 
 <footer class="lp-footer">
-  <p><strong>${esc(SITE_NAME)}</strong> · Diseños exclusivos para el hogar y la maternidad. Envíos a todo el país.</p>
-  <p><a href="/">Ver toda la tienda</a> · <a href="/blog.html">Blog</a></p>
+  <p><strong>${esc(SITE_NAME)}</strong> · Diseños exclusivos para el hogar y la maternidad. Arroyito, Córdoba · Envíos a todo el país.</p>
+  <p><a href="/">Ver toda la tienda</a> · <a href="/blog.html">Blog</a> · <a href="https://www.instagram.com/zoe__veos/" rel="noopener">Instagram @zoe__veos</a>${waLink ? ` · <a href="https://wa.me/${wa}" rel="noopener">WhatsApp 3576 466145</a>` : ""}</p>
 </footer>
 <script type="module" src="/js/pwa.js"></script>
 </body>

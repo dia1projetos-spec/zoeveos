@@ -3,7 +3,7 @@ import { db, doc, getDoc, collection, addDoc, serverTimestamp } from "./firebase
 import { initHeader } from "./header.js";
 import { getCart, getAppliedDiscountId, clearCart } from "./cart.js";
 import { getCartSummary } from "./discounts.js";
-import { formatPrice, PROVINCIAS_AR } from "./utils.js";
+import { formatPrice, PROVINCIAS_AR, normalizeWhatsapp } from "./utils.js";
 import { loadMetodosPago, describeMetodo } from "./payments.js";
 
 await initHeader();
@@ -224,7 +224,7 @@ async function getStoreWhatsapp() {
   try {
     const snap = await getDoc(doc(db, "config", "site"));
     if (snap.exists() && snap.data().whatsappNumber) {
-      return snap.data().whatsappNumber.replace(/\D/g, "");
+      return normalizeWhatsapp(snap.data().whatsappNumber);
     }
   } catch (e) {
     console.warn(e);

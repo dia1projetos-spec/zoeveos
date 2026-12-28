@@ -39,6 +39,18 @@
   ],
   "rewrites": [
     {
+      "source": "/almohadon-xl-para-amamantar-beige",
+      "destination": "/api/landing?slug=almohadon-xl-para-amamantar-beige"
+    },
+    {
+      "source": "/almohadon-xl-para-amamantar-verde",
+      "destination": "/api/landing?slug=almohadon-xl-para-amamantar-verde"
+    },
+    {
+      "source": "/almohadon-m-con-agarradera",
+      "destination": "/api/landing?slug=almohadon-m-con-agarradera"
+    },
+    {
       "source": "/p/:slug",
       "destination": "/api/landing?slug=:slug"
     },
@@ -49,6 +61,62 @@
     {
       "source": "/llms.txt",
       "destination": "/api/llms"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/producto.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "id",
+          "value": "7oolTfovmW8M11NkVt6B"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "comprar"
+        }
+      ],
+      "destination": "/almohadon-xl-para-amamantar-beige",
+      "permanent": true
+    },
+    {
+      "source": "/producto.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "id",
+          "value": "TeecnE9ClSYaC9UihOVZ"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "comprar"
+        }
+      ],
+      "destination": "/almohadon-xl-para-amamantar-verde",
+      "permanent": true
+    },
+    {
+      "source": "/producto.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "id",
+          "value": "tYEDO8WObz4lGhoHWlCP"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "comprar"
+        }
+      ],
+      "destination": "/almohadon-m-con-agarradera",
+      "permanent": true
     }
   ]
 }
