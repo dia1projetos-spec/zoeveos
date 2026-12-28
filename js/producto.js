@@ -8,7 +8,13 @@ import { loadDescuentos, esPrecioCantidad } from "./discounts.js";
 
 await initHeader();
 
-const productId = getParam("id");
+const productId = getParam("id") || (location.pathname.match(/^\/comprar\/(.+)$/) || [])[1] || null;
+// Flujo de compra (/comprar/<id> o &comprar=1): no competir con la landing /p/<slug>.
+if (getParam("comprar") !== null || location.pathname.startsWith("/comprar/")) {
+  const m = document.createElement("meta");
+  m.name = "robots"; m.content = "noindex,follow";
+  document.head.appendChild(m);
+}
 const wrap = document.getElementById("productDetail");
 
 let currentProduct = null;
@@ -109,10 +115,11 @@ async function renderTiers(p) {
 }
 
 function setCanonical(p) {
-  if (!p.landingActiva || !p.landingSlug) return;
+  const slug = p.landingSlug || String(p.nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70).replace(/-+$/g, "");
+  if (!slug) return;
   let link = document.querySelector('link[rel="canonical"]');
   if (!link) { link = document.createElement("link"); link.rel = "canonical"; document.head.appendChild(link); }
-  link.href = `https://www.zoeveos.com/p/${p.landingSlug}`;
+  link.href = `https://www.zoeveos.com/p/${slug}`;
 }
 
 function render() {
