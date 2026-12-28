@@ -61,6 +61,14 @@
     {
       "source": "/llms.txt",
       "destination": "/api/llms"
+    },
+    {
+      "source": "/comprar/:id",
+      "destination": "/producto.html?id=:id&comprar=1"
+    },
+    {
+      "source": "/producto.html",
+      "destination": "/api/legacy-producto"
     }
   ],
   "redirects": [
