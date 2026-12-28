@@ -89,9 +89,30 @@ function cldCover(url, w = 1200, h = 630) {
 }
 
 const money = (n) => "$" + Number(n || 0).toLocaleString("es-AR");
+
+// Slug limpio y determinístico de un producto (sin escribir en Firestore):
+// landingSlug cargado en el admin tiene prioridad; si no, slugify(nombre);
+// en colisión entre productos activos, sufijo con los últimos 6 chars del id.
+function slugify(nombre) {
+  const base = String(nombre || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+    .slice(0, 70).replace(/-+$/g, "");
+  return base || "producto";
+}
+function productSlug(p, all) {
+  if (!p) return "";
+  if (p.landingSlug) return p.landingSlug;
+  const base = slugify(p.nombre);
+  const list = (all || []).filter((x) => x && x.activo !== false);
+  const dup = list.some((x) => x.id !== p.id && !x.landingSlug && slugify(x.nombre) === base)
+    || list.some((x) => x.id !== p.id && x.landingSlug === base);
+  return dup ? `${base}-${String(p.id).slice(-6).toLowerCase()}` : base;
+}
+const productPath = (p, all) => (p && p._canonicalPath) || `/p/${productSlug(p, all)}`;
 const truncate = (s, n) => {
   s = String(s || "").replace(/\s+/g, " ").trim();
   return s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…";
 };
 
-module.exports = { PROJECT_ID, API_KEY, SITE_URL, SITE_NAME, getDocument, queryCollection, getSiteConfig, esc, cld, cldCover, money, truncate };
+module.exports = { PROJECT_ID, API_KEY, SITE_URL, SITE_NAME, getDocument, queryCollection, getSiteConfig, esc, cld, cldCover, money, truncate, slugify, productSlug, productPath };

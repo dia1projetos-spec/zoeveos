@@ -1,6 +1,6 @@
 // api/landing.js — Landing page de producto renderizada en el servidor (HTML completo para Google e IAs).
 // Se sirve en /p/:slug (ver rewrites en vercel.json).
-const { SITE_URL, SITE_NAME, getDocument, queryCollection, getSiteConfig, esc, cld, cldCover, money, truncate } = require("./_lib");
+const { SITE_URL, SITE_NAME, getDocument, queryCollection, getSiteConfig, esc, cld, cldCover, money, truncate, productSlug, productPath } = require("./_lib");
 const { BY_SLUG, applyAlmohadonLanding } = require("./_almohadones");
 
 function paragraphs(text) {
@@ -45,19 +45,24 @@ module.exports = async (req, res) => {
   if (!slug) return notFound(res);
 
   let product;
+  let allActivos = [];
   try {
-    if (BY_SLUG[slug]) {
-      // Almohadones: la landing se suma por código (ver api/_almohadones.js).
+    // Todo producto activo tiene landing /p/<slug>: el slug se calcula en el
+    // servidor (landingSlug del admin o slugify(nombre), ver api/_lib.js),
+    // sin exigir landingActiva. La caché de 600s amortiza la query completa.
+    const all = (await queryCollection("productos", [], 5000)).map(applyAlmohadonLanding);
+    allActivos = all.filter((x) => x.activo !== false);
+    product = allActivos.find((x) => productSlug(x, allActivos) === slug);
+    if (!product && BY_SLUG[slug]) {
       product = applyAlmohadonLanding(await getDocument("productos/" + BY_SLUG[slug].id));
-    } else {
-      const found = await queryCollection("productos", [{ field: "landingSlug", value: slug }], 1);
-      product = applyAlmohadonLanding(found[0]);
+      if (product && product.activo === false) product = null;
     }
   } catch (e) {
     res.status(502).setHeader("Cache-Control", "no-store");
     return res.send("Servicio temporalmente no disponible");
   }
-  if (!product || product.landingSlug !== slug || !product.landingActiva || product.activo === false) return notFound(res);
+  if (!product) return notFound(res);
+  product._slug = productSlug(product, allActivos);
 
   const p = product;
   const L = p.landing || {};
@@ -65,10 +70,10 @@ module.exports = async (req, res) => {
   const [sub, cat, relatedAll] = await Promise.all([
     p.subcategoriaId ? getDocument("subcategorias/" + p.subcategoriaId).catch(() => null) : null,
     p.categoriaId ? getDocument("categorias/" + p.categoriaId).catch(() => null) : null,
-    p.subcategoriaId ? queryCollection("productos", [{ field: "subcategoriaId", value: p.subcategoriaId }], 30).catch(() => []) : [],
+    Promise.resolve(allActivos.filter((x) => p.subcategoriaId && x.subcategoriaId === p.subcategoriaId)),
   ]);
 
-  const url = SITE_URL + (p._canonicalPath || `/p/${p.landingSlug}`);
+  const url = SITE_URL + productPath(p, allActivos);
   const images = (p.images || []).filter(Boolean);
   const title = L.seoTitle || `${p.nombre} | ${SITE_NAME}`;
   const description = truncate(L.seoDescription || p.descripcion || `${p.nombre} en ${SITE_NAME}. Envíos a todo el país.`, 160);
@@ -80,16 +85,17 @@ module.exports = async (req, res) => {
   const high = Math.max(...prices);
   const faqs = (L.faqs || []).filter((f) => f && f.q && f.a);
   const beneficios = (L.beneficios || []).filter(Boolean);
-  const related = relatedAll.map(applyAlmohadonLanding).filter((r) => r.id !== p.id && r.landingActiva && r.landingSlug && r.activo !== false).slice(0, 6);
+  const related = relatedAll.filter((r) => r.id !== p.id && r.activo !== false).slice(0, 6);
   const wa = String(cfg.whatsappNumber || "").replace(/\D/g, "");
   const waLink = wa ? `https://wa.me/${wa}?text=${encodeURIComponent(`¡Hola! Me interesa: ${p.nombre}${p.codigo ? " (Cód: " + p.codigo + ")" : ""} ${url}`)}` : "";
-  const buyLink = `/producto.html?id=${p.id}${p._canonicalPath ? "&comprar=1" : ""}`;
+  const buyLink = `/comprar/${p.id}`;
 
   // ---------- Datos estructurados (Google + IAs) ----------
   const crumbs = [{ name: "Inicio", url: SITE_URL + "/" }];
   if (cat) crumbs.push({ name: cat.nombre, url: `${SITE_URL}/categoria.html?id=${cat.id}` });
   if (sub) crumbs.push({ name: sub.nombre, url: `${SITE_URL}/subcategoria.html?id=${sub.id}` });
   crumbs.push({ name: p.nombre, url });
+  const schemaCrumbs = [{ name: "Inicio", url: SITE_URL + "/" }, { name: p.nombre, url }];
 
   const offer = {
     "@type": "Offer",
@@ -116,7 +122,7 @@ module.exports = async (req, res) => {
     { "@type": "WebSite", "@id": SITE_URL + "/#website", url: SITE_URL + "/", name: SITE_NAME, inLanguage: "es-AR", publisher: { "@id": SITE_URL + "/#organization" } },
     {
       "@type": "BreadcrumbList",
-      itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: c.url })),
+      itemListElement: schemaCrumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: c.url })),
     },
     {
       "@type": "Product",
@@ -139,7 +145,7 @@ module.exports = async (req, res) => {
       mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
     });
   }
-  graph.push({ "@type": "WebPage", "@id": url, url, name: title, description, inLanguage: "es-AR", isPartOf: { "@id": SITE_URL + "/#website" }, primaryImageOfPage: ogImage ? { "@type": "ImageObject", url: ogImage } : undefined, breadcrumb: { "@type": "BreadcrumbList", itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: c.url })) }, dateModified: p._updateTime });
+  graph.push({ "@type": "WebPage", "@id": url, url, name: title, description, inLanguage: "es-AR", isPartOf: { "@id": SITE_URL + "/#website" }, primaryImageOfPage: ogImage ? { "@type": "ImageObject", url: ogImage } : undefined, breadcrumb: { "@type": "BreadcrumbList", itemListElement: schemaCrumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: c.url })) }, dateModified: p._updateTime });
 
   const priceHtml =
     high > low
@@ -222,7 +228,7 @@ ${jsonLd({ "@context": "https://schema.org", "@graph": graph })}
 
   ${faqs.length ? `<section class="lp-section"><h2>Preguntas frecuentes</h2>${faqs.map((f) => `<div class="lp-faq"><h3>${esc(f.q)}</h3><p>${esc(f.a)}</p></div>`).join("")}</section>` : ""}
 
-  ${related.length ? `<section class="lp-section"><h2>También te puede interesar</h2><ul class="lp-related">${related.map((r) => `<li><a href="${esc(r._canonicalPath || "/p/" + r.landingSlug)}">${(r.images || [])[0] ? `<img src="${esc(cld(r.images[0], 400))}" alt="${esc(r.nombre)}" width="400" height="400" loading="lazy">` : ""}<span>${esc(r.nombre)}</span><strong>${money(r.precio)}</strong></a></li>`).join("")}</ul></section>` : ""}
+  ${related.length ? `<section class="lp-section"><h2>También te puede interesar</h2><ul class="lp-related">${related.map((r) => `<li><a href="${esc(productPath(r, allActivos))}">${(r.images || [])[0] ? `<img src="${esc(cld(r.images[0], 400))}" alt="${esc(r.nombre)}" width="400" height="400" loading="lazy">` : ""}<span>${esc(r.nombre)}</span><strong>${money(r.precio)}</strong></a></li>`).join("")}</ul></section>` : ""}
 </main>
 
 <footer class="lp-footer">

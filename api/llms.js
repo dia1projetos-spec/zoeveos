@@ -1,10 +1,10 @@
 // api/llms.js — /llms.txt: resumen del sitio en texto plano pensado para asistentes de IA.
-const { SITE_URL, SITE_NAME, queryCollection, getSiteConfig, truncate, money } = require("./_lib");
+const { SITE_URL, SITE_NAME, queryCollection, getSiteConfig, truncate, money, productPath } = require("./_lib");
 const { applyAlmohadonLanding } = require("./_almohadones");
 
 module.exports = async (req, res) => {
   const [landings, cfg] = await Promise.all([
-    queryCollection("productos", [], 1000).then((all) => all.map(applyAlmohadonLanding).filter((p) => p.landingActiva)).catch(() => []),
+    queryCollection("productos", [], 5000).then((all) => all.map(applyAlmohadonLanding).filter((p) => p.activo !== false)).catch(() => []),
     getSiteConfig(),
   ]);
   const lines = [
@@ -22,8 +22,7 @@ module.exports = async (req, res) => {
     ``,
     `## Productos`,
     ...landings
-      .filter((p) => p.activo !== false && p.landingSlug)
-      .map((p) => `- [${p.nombre}](${SITE_URL}${p._canonicalPath || "/p/" + p.landingSlug}): ${truncate((p.landing && (p.landing.seoDescription || p.landing.intro)) || p.descripcion || "", 160)} (${money(p.precio)})`),
+      .map((p) => `- [${p.nombre}](${SITE_URL}${productPath(p, landings)}): ${truncate((p.landing && (p.landing.seoDescription || p.landing.intro)) || p.descripcion || "", 160)} (${money(p.precio)})`),
     ``,
     `## Más`,
     `- [Blog](${SITE_URL}/blog.html)`,
