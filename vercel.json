@@ -79,7 +79,7 @@
           "key": "comprar"
         }
       ],
-      "destination": "/almohadon-xl-para-amamantar-beige",
+      "destination": "/almohadon-xl-para-amamantar-beige?",
       "permanent": true
     },
     {
@@ -97,7 +97,7 @@
           "key": "comprar"
         }
       ],
-      "destination": "/almohadon-xl-para-amamantar-verde",
+      "destination": "/almohadon-xl-para-amamantar-verde?",
       "permanent": true
     },
     {
@@ -115,7 +115,7 @@
           "key": "comprar"
         }
       ],
-      "destination": "/almohadon-m-con-agarradera",
+      "destination": "/almohadon-m-con-agarradera?",
       "permanent": true
     }
   ]
