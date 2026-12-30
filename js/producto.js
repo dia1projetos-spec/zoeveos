@@ -5,6 +5,7 @@ import { addToCart } from "./cart.js";
 import { optimizedUrl } from "./cloudinary.js";
 import { getParam, formatPrice, priceInfo, normalizeWhatsapp } from "./utils.js";
 import { loadDescuentos, esPrecioCantidad } from "./discounts.js";
+import { descripcionEfectiva } from "./descripcion.js";
 
 await initHeader();
 
@@ -137,7 +138,7 @@ function render() {
     ${sold ? `<span class="badge-sold">Vendido</span>` : ""}
     <div class="price" id="pdPrice"></div>
     <div class="price-tiers" id="pdTiers"></div>
-    <p class="desc">${p.descripcion || ""}</p>
+    <p class="desc">${descripcionEfectiva(p)}</p>
 
     ${hasVariants && !sold ? renderVariantSelector(p) : ""}
 

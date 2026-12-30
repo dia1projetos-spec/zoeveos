@@ -2,6 +2,7 @@
 // Se sirve en /p/:slug (ver rewrites en vercel.json).
 const { SITE_URL, SITE_NAME, getDocument, queryCollection, getSiteConfig, esc, cld, cldCover, money, truncate, productSlug, productPath } = require("./_lib");
 const { BY_SLUG, applyAlmohadonLanding } = require("./_almohadones");
+const { descripcionEfectiva, descripcionCorta } = require("./_descripcion");
 
 function paragraphs(text) {
   return String(text || "")
@@ -76,7 +77,10 @@ module.exports = async (req, res) => {
   const url = SITE_URL + productPath(p, allActivos);
   const images = (p.images || []).filter(Boolean);
   const title = L.seoTitle || `${p.nombre} | ${SITE_NAME}`;
-  const description = truncate(L.seoDescription || p.descripcion || `${p.nombre} en ${SITE_NAME}. Envíos a todo el país.`, 160);
+  // Descripción automática si el producto no tiene una real suficiente:
+  // ninguna landing queda sin texto para Google (ver api/_descripcion.js).
+  const descCompleta = L.intro || descripcionEfectiva(p, cat && cat.nombre, sub && sub.nombre);
+  const description = truncate(L.seoDescription || (String(p.descripcion || "").trim().length >= 80 ? p.descripcion : descripcionCorta(p, cat && cat.nombre, sub && sub.nombre)), 160);
   const h1 = L.h1 || p.nombre;
   const ogImage = images[0] ? cldCover(images[0], 1200, 630) : "";
   const availability = availabilityOf(p);
@@ -128,7 +132,7 @@ module.exports = async (req, res) => {
       "@type": "Product",
       "@id": url + "#product",
       name: p.nombre,
-      description: truncate(L.intro || p.descripcion || description, 500),
+      description: truncate(descCompleta, 500),
       image: images.map((i) => cld(i, 1200)),
       sku: p.codigo || p.id,
       mpn: p.codigo || undefined,
@@ -214,7 +218,7 @@ ${jsonLd({ "@context": "https://schema.org", "@graph": graph })}
       <p class="lp-price">${priceHtml} <span class="lp-currency">ARS</span></p>
       ${p.precioTransferencia ? `<p class="lp-transf">Pagando por transferencia: <strong>${money(p.precioTransferencia)}</strong></p>` : ""}
       <p class="lp-availability">${esc(availabilityText(availability))}${p.codigo ? ` · Código ${esc(p.codigo)}` : ""}</p>
-      ${L.intro ? `<p class="lp-intro">${esc(L.intro)}</p>` : p.descripcion ? `<p class="lp-intro">${esc(p.descripcion)}</p>` : ""}
+      <p class="lp-intro">${esc(descCompleta).replace(/\n\n/g, "</p><p class=\"lp-intro\">").replace(/\n/g, "<br>")}</p>
       ${p.vendido ? `<p class="lp-btn lp-btn-disabled">Vendido</p>` : `<p class="lp-actions"><a class="lp-btn" href="${buyLink}">${p.porEncargo ? "Consultar y encargar" : "Comprar ahora"}</a>${waLink ? `<a class="lp-btn lp-btn-wa" href="${esc(waLink)}" rel="noopener">Consultar por WhatsApp</a>` : ""}</p>`}
       <ul class="lp-trust"><li>Envíos a todo el país</li><li>Pagá por transferencia u otros medios</li><li>Atención personalizada</li></ul>
     </div>

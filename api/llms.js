@@ -1,6 +1,7 @@
 // api/llms.js — /llms.txt: resumen del sitio en texto plano pensado para asistentes de IA.
 const { SITE_URL, SITE_NAME, queryCollection, getSiteConfig, truncate, money, productPath } = require("./_lib");
 const { applyAlmohadonLanding } = require("./_almohadones");
+const { descripcionCorta } = require("./_descripcion");
 
 module.exports = async (req, res) => {
   const [landings, cfg] = await Promise.all([
@@ -22,7 +23,7 @@ module.exports = async (req, res) => {
     ``,
     `## Productos`,
     ...landings
-      .map((p) => `- [${p.nombre}](${SITE_URL}${productPath(p, landings)}): ${truncate((p.landing && (p.landing.seoDescription || p.landing.intro)) || p.descripcion || "", 160)} (${money(p.precio)})`),
+      .map((p) => `- [${p.nombre}](${SITE_URL}${productPath(p, landings)}): ${truncate((p.landing && (p.landing.seoDescription || p.landing.intro)) || (String(p.descripcion || "").trim().length >= 80 ? p.descripcion : descripcionCorta(p)), 160)} (${money(p.precio)})`),
     ``,
     `## Más`,
     `- [Blog](${SITE_URL}/blog.html)`,
