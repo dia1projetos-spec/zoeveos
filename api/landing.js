@@ -161,6 +161,7 @@ module.exports = async (req, res) => {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/js/analytics.js" defer></script>
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 ${L.keywords ? `<meta name="keywords" content="${esc(L.keywords)}">` : ""}
